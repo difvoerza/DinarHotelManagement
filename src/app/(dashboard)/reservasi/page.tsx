@@ -13,6 +13,7 @@ import {
   LogIn,
   LogOut,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Sparkles,
@@ -84,6 +85,7 @@ interface FolioSummary {
 interface Reservation {
   id: string
   kodeBooking: string
+  kunjunganId?: string | null
   guestId: string
   guest: Guest
   roomId: string | null
@@ -221,6 +223,11 @@ export default function ReservasiPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
+  const [recentPrintVisit, setRecentPrintVisit] = useState<{
+    kunjunganId: string
+    kodeBooking: string
+    nomorBukuTamu: number | null
+  } | null>(null)
 
   const [activeTab, setActiveTab] = useState<StatusTab>('Semua')
   const [searchQuery, setSearchQuery] = useState('')
@@ -583,6 +590,10 @@ export default function ReservasiPage() {
 
   async function handleCreateSubmit(e: React.FormEvent) {
     e.preventDefault()
+    await createReservation(false)
+  }
+
+  async function createReservation(shouldPrint: boolean) {
     setFormError('')
 
     if (!selectedGuest && !guestName.trim()) {
@@ -663,11 +674,22 @@ export default function ReservasiPage() {
         return
       }
 
+      const kunjunganId: string | undefined = data.kunjungan?.id
+      const nomorBukuTamu: number | null =
+        typeof data.kunjungan?.nomorBukuTamu === 'number' ? data.kunjungan.nomorBukuTamu : null
+      const kodeBooking: string = data.reservation?.kodeBooking || ''
+
       setShowCreateModal(false)
+      if (kunjunganId) {
+        setRecentPrintVisit({ kunjunganId, kodeBooking, nomorBukuTamu })
+        if (shouldPrint) {
+          window.open(`/kunjungan/${kunjunganId}/print`, '_blank', 'noopener,noreferrer')
+        }
+      }
       showToast(
         isWalkIn
-          ? `Walk-in berhasil! Tamu check-in dengan kode ${data.reservation?.kodeBooking || ''}`
-          : `Reservasi ${data.reservation?.kodeBooking || ''} berhasil dibuat`
+          ? `Walk-in berhasil! Tamu check-in dengan kode ${kodeBooking}`
+          : `Reservasi ${kodeBooking} berhasil dibuat`
       )
       await fetchAllData()
     } catch {
@@ -840,14 +862,58 @@ export default function ReservasiPage() {
 
       {/* Alerts / Toast */}
       {toast && (
-        <div className="flex items-center justify-between gap-2 p-3.5 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
             <span>{toast}</span>
           </div>
-          <button type="button" onClick={() => setToast('')} className="text-emerald-600 hover:text-emerald-800">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {recentPrintVisit && (
+              <Link
+                href={`/kunjungan/${recentPrintVisit.kunjunganId}/print`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Cetak Nota</span>
+              </Link>
+            )}
+            <button type="button" onClick={() => setToast('')} className="text-emerald-600 hover:text-emerald-800">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!toast && recentPrintVisit && (
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-xl">
+          <span>
+            Nota untuk reservasi <span className="font-semibold">{recentPrintVisit.kodeBooking}</span>
+            {recentPrintVisit.nomorBukuTamu !== null
+              ? ` (Buku Tamu #${recentPrintVisit.nomorBukuTamu})`
+              : ''}{' '}
+            siap dicetak.
+          </span>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/kunjungan/${recentPrintVisit.kunjunganId}/print`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Cetak Nota</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setRecentPrintVisit(null)}
+              aria-label="Tutup banner cetak nota"
+              className="text-indigo-600 hover:text-indigo-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -1134,6 +1200,18 @@ export default function ReservasiPage() {
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>Folio</span>
+                            </Link>
+                          )}
+
+                          {res.kunjunganId && (
+                            <Link
+                              href={`/kunjungan/${res.kunjunganId}/print`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Nota</span>
                             </Link>
                           )}
                         </div>
@@ -1687,13 +1765,28 @@ export default function ReservasiPage() {
                     <span className="text-xs text-slate-500">Menghitung tarif...</span>
                   ) : null}
                 </div>
-                <div className="flex items-center justify-end gap-2.5">
+                <div className="flex flex-wrap items-center justify-end gap-2.5">
                   <button
                     type="button"
                     onClick={() => setShowCreateModal(false)}
-                    className="flex-1 sm:flex-none px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+                    className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
                   >
                     Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void createReservation(true)}
+                    disabled={
+                      submitting ||
+                      pricePreviewLoading ||
+                      Boolean(pricePreviewError) ||
+                      !pricePreview ||
+                      pricePreview.requiresFinancialKey
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 disabled:opacity-50 transition cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>{submitting ? 'Menyimpan...' : 'Simpan & Cetak Nota'}</span>
                   </button>
                   <button
                     type="submit"
@@ -1704,7 +1797,7 @@ export default function ReservasiPage() {
                       !pricePreview ||
                       pricePreview.requiresFinancialKey
                     }
-                    className={`flex-1 sm:flex-none px-5 py-2 text-sm font-medium text-white rounded-lg shadow-xs transition cursor-pointer ${
+                    className={`px-5 py-2 text-sm font-medium text-white rounded-lg shadow-xs transition cursor-pointer ${
                       isWalkIn
                         ? 'bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400'
                         : 'bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400'
