@@ -82,7 +82,7 @@ export async function ensurePrismaReservationKunjungan(
   actorUserId?: string | null
 ): Promise<{ id: string; nomorBukuTamu: number | null; bukuTamuPeriode: string | null }> {
   const lockKey = `visit-lazy:${reservationId}`
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
 
   const reservation = await tx.reservation.findUnique({
     where: { id: reservationId },

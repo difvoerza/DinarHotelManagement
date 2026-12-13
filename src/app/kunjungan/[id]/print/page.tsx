@@ -17,7 +17,7 @@ import { formatBukuTamuDisplay } from '@/lib/sequence-number'
 import { extractWibWallClock } from '@/lib/wib-time'
 import { resolvePropertyName } from '@/lib/property-branding'
 import { formatPaymentMethodLabel } from '@/lib/cash-basis'
-import PrintButton from '@/components/PrintButton'
+import ThermalReceiptView from '@/components/ThermalReceiptView'
 
 export default async function VisitPrintPage({
   params,
@@ -150,9 +150,12 @@ export default async function VisitPrintPage({
     kodeBooking: string
     tanggalCheckIn: Date
     tanggalCheckOut: Date
+    jumlahMalam: number
     status: string
     actualCheckIn: Date | null
     actualCheckOut: Date | null
+    tarifPerMalam: number
+    totalKeseluruhan: number
     diskonNominal: number | null
     room: { nomor: string; roomType?: { nama: string } } | null
     folio: {
@@ -172,8 +175,22 @@ export default async function VisitPrintPage({
     typeof safeProperty.namaPenandatangan === 'string'
       ? safeProperty.namaPenandatangan.trim()
       : ''
+
+  // Reservations that haven't checked in yet (CONFIRMED / TENTATIVE) have no
+  // posted FolioCharge rows yet; show the reserved stay total on the receipt.
+  function reservationReceiptCharge(reservation: (typeof reservations)[number]): number {
+    const folioCharges = reservation.folio?.charges ?? []
+    if (folioCharges.length > 0) {
+      return Math.round(reservation.folio?.totalCharge ?? 0)
+    }
+    if (reservation.status === 'CANCELLED' || reservation.status === 'NO_SHOW') {
+      return 0
+    }
+    return Math.round(reservation.totalKeseluruhan ?? 0)
+  }
+
   const totalCharge = Math.round(
-    reservations.reduce((sum, reservation) => sum + Math.round(reservation.folio?.totalCharge ?? 0), 0)
+    reservations.reduce((sum, reservation) => sum + reservationReceiptCharge(reservation), 0)
   )
   const totalPaid = Math.round(
     reservations.reduce((sum, reservation) => sum + Math.round(reservation.folio?.totalPayment ?? 0), 0)
@@ -192,117 +209,150 @@ export default async function VisitPrintPage({
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-6 text-slate-900 print:max-w-none">
-      <div className="flex justify-end print:hidden">
-        <PrintButton />
-      </div>
-      <header className="border-b border-slate-300 pb-4 text-center">
-        <h1 className="text-2xl font-bold">{safePropertyName}</h1>
-        <p>{String(safeProperty.alamat ?? '')}</p>
-        <p>Telepon: {String(safeProperty.telepon ?? '-')}</p>
-        <p className="mt-2 text-sm">
-          Check-in {String(safeProperty.jamCheckIn ?? '')} WIB · Check-out{' '}
-          {String(safeProperty.jamCheckOut ?? '')} WIB · Late check-out{' '}
+    <ThermalReceiptView>
+      <header className="border-b border-dashed border-black pb-2.5 text-center">
+        <h1 className="text-base font-bold tracking-wide uppercase">{safePropertyName}</h1>
+        {safeProperty.alamat ? (
+          <p className="mt-0.5 break-words">{String(safeProperty.alamat)}</p>
+        ) : null}
+        <p>Telp: {String(safeProperty.telepon ?? '-')}</p>
+        <p className="mt-1 text-[10px]">
+          CI {String(safeProperty.jamCheckIn ?? '')} · CO {String(safeProperty.jamCheckOut ?? '')} WIB · Late CO{' '}
           {Number(safeProperty.lateCheckOutPct ?? 10)}%
         </p>
       </header>
 
-      <section>
-        <h2 className="text-lg font-semibold">Kuitansi Tamu</h2>
-        <p>Nama: {String(safeGuest.nama ?? '-')}</p>
-        <p>
-          Buku Tamu No.:{' '}
-          {formatBukuTamuDisplay(
-            typeof safeVisit.nomorBukuTamu === 'number' ? safeVisit.nomorBukuTamu : null
-          )}
-        </p>
-        <p>Alamat: {String(safeGuest.alamat ?? '-')}</p>
-        <p>
-          Kamar: {reservations.map((reservation) => reservation.room?.nomor ?? '-').join(', ')}
-        </p>
+      <section className="space-y-0.5 border-b border-dashed border-black py-2.5">
+        <p className="text-center font-bold uppercase tracking-wide pb-1">Kuitansi Tamu</p>
+        <div className="flex justify-between gap-2">
+          <span>No. Buku Tamu</span>
+          <span className="font-semibold">
+            {formatBukuTamuDisplay(
+              typeof safeVisit.nomorBukuTamu === 'number' ? safeVisit.nomorBukuTamu : null
+            )}
+          </span>
+        </div>
+        <div className="flex justify-between gap-2">
+          <span>Tamu</span>
+          <span className="text-right font-semibold">{String(safeGuest.nama ?? '-')}</span>
+        </div>
+        <div className="flex justify-between gap-2">
+          <span>Kamar</span>
+          <span className="text-right font-semibold">
+            {reservations.map((reservation) => reservation.room?.nomor ?? '-').join(', ')}
+          </span>
+        </div>
+        <p className="pt-0.5 break-words">Alamat: {String(safeGuest.alamat ?? '-')}</p>
       </section>
 
-      {reservations.map((reservation) => (
-        <section key={reservation.id} className="space-y-3 border-t border-slate-200 pt-4">
-          <div>
-            <h3 className="font-semibold">
-              Kamar {reservation.room?.nomor ?? '-'} · {reservation.kodeBooking}
-            </h3>
-            <p className="text-sm text-slate-600">
-              Check-in WIB:{' '}
-              {formatTanggalWaktuWib(
-                reservation.actualCheckIn ??
-                  scheduledWibTime(reservation.tanggalCheckIn, String(safeProperty.jamCheckIn ?? '14:00'))
-              )}
-              {' · '}Check-out WIB:{' '}
-              {formatTanggalWaktuWib(
-                reservation.actualCheckOut ??
-                  scheduledWibTime(reservation.tanggalCheckOut, String(safeProperty.jamCheckOut ?? '12:00'))
-              )}
-            </p>
-            {reservation.diskonNominal && reservation.diskonNominal > 0 && (
-              <p className="text-sm text-rose-700">
-                Potongan harga: -{formatRupiah(reservation.diskonNominal)} (sudah diperhitungkan pada biaya kamar)
+      {reservations.map((reservation) => {
+        const charges = reservation.folio?.charges ?? []
+        const payments = reservation.folio?.payments ?? []
+        const fallbackCharge = reservationReceiptCharge(reservation)
+
+        return (
+          <section key={reservation.id} className="space-y-1.5 border-b border-dashed border-black py-2.5">
+            <div>
+              <p className="font-bold">
+                Kamar {reservation.room?.nomor ?? '-'} · {reservation.kodeBooking}
               </p>
-            )}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className="py-2">Rincian</th>
-                  <th className="py-2 text-right">Jumlah</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(reservation.folio?.charges ?? []).map((charge) => (
-                  <tr key={charge.id} className="border-b">
-                    <td className="py-2">
+              <p className="text-[10px]">
+                CI:{' '}
+                {formatTanggalWaktuWib(
+                  reservation.actualCheckIn ??
+                    scheduledWibTime(reservation.tanggalCheckIn, String(safeProperty.jamCheckIn ?? '14:00'))
+                )}
+              </p>
+              <p className="text-[10px]">
+                CO:{' '}
+                {formatTanggalWaktuWib(
+                  reservation.actualCheckOut ??
+                    scheduledWibTime(reservation.tanggalCheckOut, String(safeProperty.jamCheckOut ?? '12:00'))
+                )}
+              </p>
+              {reservation.diskonNominal && reservation.diskonNominal > 0 ? (
+                <p className="text-[10px]">
+                  Potongan: -{formatRupiah(reservation.diskonNominal)}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1 pt-1">
+              {charges.length > 0 ? (
+                charges.map((charge) => (
+                  <div key={charge.id} className="flex justify-between gap-2 items-start">
+                    <span className="break-words">
                       {charge.deskripsi}
-                      {charge.kategori === 'LATE_CHECKOUT' ? ' · Late check-out' : ''}
-                    </td>
-                    <td className="py-2 text-right">{formatRupiah(charge.total)}</td>
-                  </tr>
-                ))}
-                {(reservation.folio?.payments ?? []).map((payment) => (
-                  <tr key={payment.id} className="border-b text-emerald-700">
-                    <td className="py-2">Pembayaran · {formatPaymentMethodLabel(payment.metode)}</td>
-                    <td className="py-2 text-right">-{formatRupiah(payment.nominal)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
-      <section className="space-y-2 border-t border-slate-300 pt-4">
-        <dl className="ml-auto grid max-w-sm grid-cols-2 gap-2 text-sm">
-          <dt>Total tagihan</dt>
-          <dd className="text-right">{formatRupiah(totalCharge)}</dd>
-          <dt>Total terbayar</dt>
-          <dd className="text-right">{formatRupiah(totalPaid)}</dd>
-          <dt className="font-semibold">Sisa tagihan</dt>
-          <dd className="text-right font-semibold">{formatRupiah(totalDue)}</dd>
-          <dt>Metode pembayaran</dt>
-          <dd className="text-right">
+                      {charge.kategori === 'LATE_CHECKOUT' ? ' (Late CO)' : ''}
+                    </span>
+                    <span className="shrink-0 tabular-nums font-medium">
+                      {formatRupiah(charge.total)}
+                    </span>
+                  </div>
+                ))
+              ) : fallbackCharge > 0 ? (
+                <div className="flex justify-between gap-2 items-start">
+                  <span className="break-words">
+                    Kamar {reservation.room?.nomor ?? '-'} ({reservation.jumlahMalam} mlm &times;{' '}
+                    {formatRupiah(Math.round(reservation.tarifPerMalam ?? 0))})
+                    <span className="block text-[10px]">Estimasi reservasi</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums font-medium">
+                    {formatRupiah(fallbackCharge)}
+                  </span>
+                </div>
+              ) : null}
+
+              {payments.map((payment) => (
+                <div key={payment.id} className="flex justify-between gap-2 items-start">
+                  <span>Bayar ({formatPaymentMethodLabel(payment.metode)})</span>
+                  <span className="shrink-0 tabular-nums">-{formatRupiah(payment.nominal)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      })}
+
+      <section className="space-y-1 pt-2.5">
+        <div className="flex justify-between gap-2">
+          <span>Total tagihan</span>
+          <span className="tabular-nums">{formatRupiah(totalCharge)}</span>
+        </div>
+        <div className="flex justify-between gap-2">
+          <span>Total terbayar</span>
+          <span className="tabular-nums">{formatRupiah(totalPaid)}</span>
+        </div>
+        <div className="flex justify-between gap-2 border-t border-dashed border-black pt-1 font-bold text-xs">
+          <span>Sisa tagihan</span>
+          <span className="tabular-nums">{formatRupiah(totalDue)}</span>
+        </div>
+        <div className="flex justify-between gap-2 pt-0.5">
+          <span>Metode</span>
+          <span className="text-right">
             {paymentMethods.length
               ? paymentMethods.map((method) => formatPaymentMethodLabel(method)).join(', ')
               : '-'}
-          </dd>
-        </dl>
-        <p className="text-right text-sm italic">
+          </span>
+        </div>
+        <p className="pt-1 text-[10px] italic break-words">
           Terbilang: {terbilangRupiah(totalCharge)}
         </p>
+
         {signerName && (
-          <div className="pt-8 flex justify-end">
-            <div className="text-center text-sm min-w-48">
-              <p className="text-slate-600">Hormat kami,</p>
-              <div className="h-14" />
-              <p className="font-semibold border-t border-slate-300 pt-1">{signerName}</p>
-            </div>
+          <div className="pt-5 text-center">
+            <p>Hormat kami,</p>
+            <div className="h-10" />
+            <p className="inline-block border-t border-black px-4 pt-0.5 font-semibold">
+              {signerName}
+            </p>
           </div>
         )}
+
+        <p className="border-t border-dashed border-black pt-2 mt-3 text-center text-[10px]">
+          Terima kasih atas kunjungan Anda
+        </p>
       </section>
-    </main>
+    </ThermalReceiptView>
   )
 }

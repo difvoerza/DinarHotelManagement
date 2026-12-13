@@ -183,7 +183,7 @@ function createPrismaBukuTamuTransactionStore(
       fn: (ctx: LockedBukuTamuTransactionContext) => Promise<T>
     ): Promise<T> {
       for (const key of Array.from(new Set(lockKeys)).sort()) {
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`
       }
 
       const ctx: LockedBukuTamuTransactionContext = {
