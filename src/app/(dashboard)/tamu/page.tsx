@@ -55,6 +55,7 @@ export default function TamuPage() {
   const [duplicateWarn, setDuplicateWarn] = useState<GuestItem | null>(null)
   const [detailGuest, setDetailGuest] = useState<GuestDetail | null>(null)
   const [err, setErr] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [subscriptionUpdating, setSubscriptionUpdating] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<GuestItem | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -83,6 +84,7 @@ export default function TamuPage() {
     const seq = ++requestSeqRef.current
 
     if (showLoading) setLoading(true)
+    setLoadError('')
     const params = new URLSearchParams()
     const trimmed = queryValue.trim()
     if (trimmed) params.set('q', trimmed)
@@ -92,7 +94,13 @@ export default function TamuPage() {
       const res = await fetch(`/api/tamu?${params.toString()}`, {
         signal: controller.signal,
       })
-      if (!res.ok || seq !== requestSeqRef.current) return
+      if (seq !== requestSeqRef.current) return
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setLoadError(data.error || 'Gagal memuat daftar tamu. Periksa koneksi lalu coba lagi.')
+        setLoading(false)
+        return
+      }
       const data = await res.json()
       if (seq === requestSeqRef.current) {
         setGuests(data.guests || [])
@@ -100,7 +108,10 @@ export default function TamuPage() {
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
-      if (seq === requestSeqRef.current) setLoading(false)
+      if (seq === requestSeqRef.current) {
+        setLoadError('Tidak dapat terhubung ke server saat memuat daftar tamu.')
+        setLoading(false)
+      }
     }
   }, [filterWna, q])
 
@@ -115,6 +126,23 @@ export default function TamuPage() {
   }, [loadGuests, q])
 
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  useEffect(() => {
+    if (!showModal && !detailGuest && !deleteTarget) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      if (deleteTarget && !deleting) {
+        setDeleteTarget(null)
+      } else if (showModal) {
+        setShowModal(false)
+        setEditingGuest(null)
+      } else if (detailGuest) {
+        setDetailGuest(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [deleteTarget, deleting, detailGuest, showModal])
 
   function openAddModal() {
     setEditingGuest(null)
@@ -288,14 +316,14 @@ export default function TamuPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Data Tamu &amp; Pengunjung</h1>
-          <p className="text-sm text-slate-500">Profil tamu, nomor identitas, dan riwayat menginap</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#0B1220]">Data Tamu &amp; Pengunjung</h1>
+          <p className="text-sm text-[#5A6475]">Profil tamu, nomor identitas, dan riwayat menginap</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#1257E3] hover:bg-[#0E46BD] active:bg-[#0B3A9E] text-white rounded-full text-xs font-medium cursor-pointer transition cd-primary-glow"
           >
             <UserPlus className="w-4 h-4" /> Tambah Tamu
           </button>
@@ -303,18 +331,18 @@ export default function TamuPage() {
       </div>
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-xs text-slate-500">Total Profil Tamu</p>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{guests.length}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)]">
+          <p className="text-xs font-medium text-[#5A6475]">Total Profil Tamu</p>
+          <p className="text-3xl font-semibold text-[#0B1220] mt-1.5 cd-tabular">{guests.length}</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-xs text-slate-500">Tamu Asing (WNA)</p>
-          <p className="text-2xl font-bold text-indigo-600 mt-1">{totalWna}</p>
+        <div className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)]">
+          <p className="text-xs font-medium text-[#5A6475]">Tamu Asing (WNA)</p>
+          <p className="text-3xl font-semibold text-[#1257E3] mt-1.5 cd-tabular">{totalWna}</p>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200">
-          <p className="text-xs text-slate-500">Tamu VIP</p>
-          <p className="text-2xl font-bold text-amber-600 mt-1">{totalVip}</p>
+        <div className="bg-white p-5 rounded-[20px] border border-[rgba(11,18,32,0.08)]">
+          <p className="text-xs font-medium text-[#5A6475]">Tamu VIP</p>
+          <p className="text-3xl font-semibold text-amber-600 mt-1.5 cd-tabular">{totalVip}</p>
         </div>
       </div>
 
@@ -336,33 +364,41 @@ export default function TamuPage() {
           className="flex-1 flex gap-2"
         >
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <label htmlFor="tamu-search" className="sr-only">
+              Cari data tamu
+            </label>
+            <Search className="w-4 h-4 text-[#5A6475] absolute left-3.5 top-3.5" aria-hidden="true" />
             <input
+              id="tamu-search"
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Cari nama, No. KTP/identitas, telepon, email, kota asal, atau alamat..."
-              className="w-full pl-9 pr-9 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 border border-[#7C8799] rounded-[14px] text-sm text-[#0B1220] placeholder:text-[#5A6475] bg-white"
             />
             {q && (
               <button
                 type="button"
                 onClick={() => setQ('')}
                 aria-label="Hapus pencarian"
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 text-[#5A6475] hover:text-[#0B1220]"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
         </form>
+        <label htmlFor="tamu-filter-wna" className="sr-only">
+          Filter kewarganegaraan
+        </label>
         <select
+          id="tamu-filter-wna"
           value={filterWna}
           onChange={(e) => {
             setLoading(true)
             setFilterWna(e.target.value)
           }}
-          className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+          className="min-h-[44px] px-3.5 py-2 border border-[#7C8799] rounded-[14px] text-sm text-[#0B1220] bg-white"
         >
           <option value="">Semua Kewarganegaraan</option>
           <option value="WNI">WNI</option>
@@ -371,18 +407,57 @@ export default function TamuPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] overflow-hidden">
         {loading ? (
-          <div className="p-6 text-sm text-slate-500">Memuat data tamu...</div>
+          <div className="p-6 text-sm text-[#5A6475]" aria-live="polite">
+            Memuat data tamu...
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="p-8 text-center space-y-3">
+            <AlertTriangle className="w-8 h-8 mx-auto text-[#C5221F]" aria-hidden="true" />
+            <p className="text-sm text-[#C5221F] font-medium">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadGuests(true, q)}
+              className="inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-[#1257E3] hover:bg-[#0E46BD] text-white text-xs font-medium"
+            >
+              Muat Ulang Daftar Tamu
+            </button>
+          </div>
         ) : guests.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
-            <Users className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-            Belum ada data tamu.
+          <div className="p-8 text-center text-sm text-[#5A6475] space-y-3">
+            <Users className="w-8 h-8 mx-auto text-slate-300" aria-hidden="true" />
+            {q.trim() || filterWna ? (
+              <>
+                <p>Tidak ada tamu yang cocok dengan filter atau pencarian saat ini.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQ('')
+                    setFilterWna('')
+                  }}
+                  className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-full border border-[rgba(11,18,32,0.16)] bg-white hover:bg-[#EEF2F8] text-xs font-medium text-[#0B1220]"
+                >
+                  Tampilkan Semua Tamu
+                </button>
+              </>
+            ) : (
+              <>
+                <p>Belum ada profil tamu tercatat. Tambahkan tamu baru atau buat reservasi untuk mengisi daftar ini.</p>
+                <button
+                  type="button"
+                  onClick={openAddModal}
+                  className="inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-[#1257E3] hover:bg-[#0E46BD] text-white text-xs font-medium"
+                >
+                  Tambah Tamu Pertama
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-600 text-xs">
+              <thead className="bg-[#EEF2F8] text-[#5A6475] text-xs font-medium">
                 <tr>
                   <th className="py-3 px-4">Nama Tamu</th>
                   <th className="py-3 px-4">Kontak</th>

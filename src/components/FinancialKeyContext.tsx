@@ -174,20 +174,20 @@ export function FinancialKeyControl() {
 
   return (
     <>
-      <div className="rounded-lg border border-slate-700 bg-slate-800/70 p-3">
+      <div className="rounded-[14px] border border-[rgba(11,18,32,0.08)] bg-[#EEF2F8] p-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2 text-xs min-w-0">
             {unlocked ? (
-              <KeyRound className="h-4 w-4 text-emerald-400" />
+              <KeyRound className="h-4 w-4 text-[#176B39] shrink-0" />
             ) : (
-              <LockKeyhole className="h-4 w-4 text-amber-400" />
+              <LockKeyhole className="h-4 w-4 text-[#5A6475] shrink-0" />
             )}
-            <span className="font-medium text-slate-200">
+            <span className="font-medium text-[#0B1220] truncate">
               {loading
-                ? 'Memeriksa Kunci Keuangan...'
+                ? 'Memeriksa Kunci...'
                 : unlocked
-                  ? 'Kunci Keuangan terbuka'
-                  : 'Kunci Keuangan terkunci'}
+                  ? 'Kunci Terbuka'
+                  : 'Kunci Terkunci'}
             </span>
           </div>
           <button
@@ -198,7 +198,7 @@ export function FinancialKeyControl() {
               setNotice('')
               setModal(unlocked ? 'change' : 'unlock')
             }}
-            className="rounded-md border border-slate-600 px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+            className="shrink-0 rounded-full border border-[rgba(11,18,32,0.16)] bg-white px-2.5 py-1 text-[11px] font-medium text-[#0B1220] hover:bg-[#DCEBFD] hover:text-[#1257E3] hover:border-[#1257E3]/30 disabled:opacity-50 transition cursor-pointer"
           >
             {unlocked ? 'Ganti Kunci' : 'Buka Kunci'}
           </button>
@@ -206,12 +206,12 @@ export function FinancialKeyControl() {
       </div>
 
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1220]/45 p-4">
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="financial-key-title"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-[20px] border border-[rgba(11,18,32,0.08)] bg-white p-6 cd-float-shadow"
           >
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>

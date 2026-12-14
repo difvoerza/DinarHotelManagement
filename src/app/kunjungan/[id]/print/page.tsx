@@ -18,6 +18,7 @@ import { extractWibWallClock } from '@/lib/wib-time'
 import { resolvePropertyName } from '@/lib/property-branding'
 import { formatPaymentMethodLabel } from '@/lib/cash-basis'
 import ThermalReceiptView from '@/components/ThermalReceiptView'
+import { resolveReservationReceiptCharge } from '@/lib/visit-receipt'
 
 export default async function VisitPrintPage({
   params,
@@ -176,21 +177,11 @@ export default async function VisitPrintPage({
       ? safeProperty.namaPenandatangan.trim()
       : ''
 
-  // Reservations that haven't checked in yet (CONFIRMED / TENTATIVE) have no
-  // posted FolioCharge rows yet; show the reserved stay total on the receipt.
-  function reservationReceiptCharge(reservation: (typeof reservations)[number]): number {
-    const folioCharges = reservation.folio?.charges ?? []
-    if (folioCharges.length > 0) {
-      return Math.round(reservation.folio?.totalCharge ?? 0)
-    }
-    if (reservation.status === 'CANCELLED' || reservation.status === 'NO_SHOW') {
-      return 0
-    }
-    return Math.round(reservation.totalKeseluruhan ?? 0)
-  }
-
   const totalCharge = Math.round(
-    reservations.reduce((sum, reservation) => sum + reservationReceiptCharge(reservation), 0)
+    reservations.reduce(
+      (sum, reservation) => sum + resolveReservationReceiptCharge(reservation),
+      0
+    )
   )
   const totalPaid = Math.round(
     reservations.reduce((sum, reservation) => sum + Math.round(reservation.folio?.totalPayment ?? 0), 0)
@@ -248,7 +239,7 @@ export default async function VisitPrintPage({
       {reservations.map((reservation) => {
         const charges = reservation.folio?.charges ?? []
         const payments = reservation.folio?.payments ?? []
-        const fallbackCharge = reservationReceiptCharge(reservation)
+        const fallbackCharge = resolveReservationReceiptCharge(reservation)
 
         return (
           <section key={reservation.id} className="space-y-1.5 border-b border-dashed border-black py-2.5">

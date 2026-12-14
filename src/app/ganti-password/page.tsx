@@ -57,31 +57,32 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 space-y-6">
-        <div className="text-center space-y-2">
-          <div className="mx-auto w-14 h-14 bg-amber-600 rounded-xl flex items-center justify-center text-white shadow-md">
-            <KeyRound className="w-8 h-8" />
+    <div className="min-h-screen cd-blueprint-grid flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-[440px] rounded-[28px] bg-[#EEF2F8] p-2 border border-[rgba(11,18,32,0.08)] cd-float-shadow">
+        <div className="bg-white rounded-[20px] border border-[rgba(11,18,32,0.08)] p-7 sm:p-8 space-y-6">
+          <div className="text-center space-y-2.5">
+            <div className="mx-auto w-12 h-12 bg-[#1257E3] rounded-[10px] flex items-center justify-center text-white cd-primary-glow">
+              <KeyRound className="w-6 h-6" />
+            </div>
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#0B1220]">Wajib Ganti Password</h1>
+            <p className="text-sm text-[#5A6475]">
+              Demi keamanan akun, silakan ganti password bawaan sebelum melanjutkan.
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Wajib Ganti Password</h1>
-          <p className="text-sm text-slate-500">
-            Demi keamanan akun, silakan ganti password bawaan sebelum melanjutkan.
-          </p>
-        </div>
 
-        {error && (
-          <div className="flex items-center gap-2 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+          {error && (
+            <div className="flex items-center gap-2 p-3 text-sm text-[#C5221F] bg-[#FDE7E5] border border-[#C5221F]/20 rounded-[14px]">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
 
-        {success && (
-          <div className="flex items-center gap-2 p-3 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>Password berhasil diperbarui. Mengalihkan...</span>
-          </div>
-        )}
+          {success && (
+            <div className="flex items-center gap-2 p-3 text-sm text-[#176B39] bg-[#DFF5E4] border border-[#176B39]/20 rounded-[14px]">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>Password berhasil diperbarui. Mengalihkan...</span>
+            </div>
+          )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -140,7 +141,7 @@ export default function ChangePasswordPage() {
           <button
             type="submit"
             disabled={loading || success}
-            className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-medium rounded-lg text-sm transition cursor-pointer"
+            className="w-full h-12 px-6 bg-[#1257E3] hover:bg-[#0E46BD] active:bg-[#0B3A9E] disabled:bg-[#EEF2F8] disabled:text-[#5A6475] disabled:shadow-none text-white font-medium rounded-full text-[15px] transition cursor-pointer cd-primary-glow"
           >
             {loading ? 'Menyimpan...' : 'Simpan Password Baru'}
           </button>
@@ -148,11 +149,12 @@ export default function ChangePasswordPage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg text-sm transition cursor-pointer"
+            className="w-full h-11 px-6 bg-white hover:bg-[#EEF2F8] text-[#0B1220] border border-[rgba(11,18,32,0.16)] font-medium rounded-full text-sm transition cursor-pointer"
           >
             Keluar
           </button>
         </form>
+        </div>
       </div>
     </div>
   )

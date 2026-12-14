@@ -827,8 +827,8 @@ export default function ReservasiPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Reservasi &amp; Front Desk</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#0B1220]">Reservasi &amp; Front Desk</h1>
+          <p className="text-sm text-[#5A6475] mt-0.5">
             Kelola pemesanan kamar, walk-in cepat, dan proses check-in/out
           </p>
         </div>
@@ -836,7 +836,7 @@ export default function ReservasiPage() {
           <button
             type="button"
             onClick={() => fetchAllData()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-[#0B1220] bg-white border border-[rgba(11,18,32,0.16)] rounded-full hover:bg-[#EEF2F8] cursor-pointer transition"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Segarkan</span>
@@ -844,7 +844,7 @@ export default function ReservasiPage() {
           <button
             type="button"
             onClick={() => openCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#176B39] hover:bg-[#12552D] rounded-full transition cursor-pointer"
           >
             <Zap className="w-4 h-4" />
             <span>Walk-in Cepat</span>
@@ -852,7 +852,7 @@ export default function ReservasiPage() {
           <button
             type="button"
             onClick={() => openCreateModal(false)}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white bg-[#1257E3] hover:bg-[#0E46BD] rounded-full transition cursor-pointer cd-primary-glow"
           >
             <Plus className="w-4 h-4" />
             <span>Reservasi Baru</span>
@@ -930,7 +930,7 @@ export default function ReservasiPage() {
       )}
 
       {/* Filter Tabs, Search, View Toggle */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4 shadow-xs">
+      <div className="bg-white border border-[rgba(11,18,32,0.08)] rounded-[20px] p-4 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* Status Tabs */}
           <div className="flex flex-wrap gap-1.5">
