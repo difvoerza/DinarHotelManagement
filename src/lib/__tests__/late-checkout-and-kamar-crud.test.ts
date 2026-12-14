@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
   authorizeApi: vi.fn(),
   unlocked: false,
   prisma: {
-    room: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
-    roomType: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    room: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    roomType: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
     auditLog: { create: vi.fn() },
   },
 }))
@@ -25,7 +25,7 @@ vi.mock('@/lib/financial-unlock', () => ({
   isFinancialUnlocked: vi.fn(async () => mocks.unlocked),
 }))
 
-import { POST as createKamar } from '../../app/api/kamar/route'
+import { GET as listKamar, POST as createKamar } from '../../app/api/kamar/route'
 import { PUT as updateKamar, DELETE as deleteKamar } from '../../app/api/kamar/[id]/route'
 
 beforeEach(() => {
@@ -64,6 +64,20 @@ describe('isLateCheckOutWib', () => {
 })
 
 describe('financial-key-gated Kamar CRUD', () => {
+  it('allows listing rooms and room types while financial key is locked', async () => {
+    mocks.prisma.roomType.findMany.mockResolvedValue([{ id: 'rt-1', nama: 'VIP', _count: { rooms: 1 } }])
+    mocks.prisma.room.findMany.mockResolvedValue([
+      { id: 'room-1', nomor: '01', status: 'TERSEDIA', aktif: true, roomType: { id: 'rt-1', nama: 'VIP' } },
+    ])
+
+    const res = await listKamar(new NextRequest('http://localhost/api/kamar'))
+    const data = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(data.rooms).toHaveLength(1)
+    expect(data.roomTypes).toHaveLength(1)
+  })
+
   it('blocks master room create, master edit, and delete while financial key is locked', async () => {
     const createRes = await createKamar(
       new NextRequest('http://localhost/api/kamar', {

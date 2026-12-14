@@ -30,9 +30,6 @@ export async function GET(request: NextRequest) {
       auth.user,
       request.cookies.get(FINANCIAL_UNLOCK_COOKIE)?.value
     )
-    if (!unlocked) {
-      return NextResponse.json({ error: FINANCIAL_LOCKED_MESSAGE }, { status: 403 })
-    }
 
     const [roomTypes, rooms] = await Promise.all([
       prisma.roomType.findMany({
