@@ -84,18 +84,18 @@ export async function POST(
     const result = await prisma.$transaction(async (tx) => {
       if (folio.reservation.kunjunganId) {
         const lockKey = `visit-payment:${folio.reservation.kunjunganId}`
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
       }
       const visitFolios = folio.reservation.kunjunganId
         ? await tx.folio.findMany({
-            where: {
-              status: { not: 'VOID' },
-              reservation: { kunjunganId: folio.reservation.kunjunganId },
-            },
-            include: {
-              reservation: { select: { room: { select: { nomor: true } } } },
-            },
-          })
+          where: {
+            status: { not: 'VOID' },
+            reservation: { kunjunganId: folio.reservation.kunjunganId },
+          },
+          include: {
+            reservation: { select: { room: { select: { nomor: true } } } },
+          },
+        })
         : []
 
       if (visitFolios.length <= 1) {
@@ -247,7 +247,7 @@ export async function PUT(
         throw new HttpError('Data pembayaran tidak ditemukan', 404)
       }
       const lockKey = `payment-void:${existingPayment.paymentGroupId ?? existingPayment.id}`
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
       const lockedPayment = await tx.payment.findFirst({
         where: { id: paymentId, folioId: id },
       })
@@ -259,8 +259,8 @@ export async function PUT(
       }
       const groupedPayments = lockedPayment.paymentGroupId
         ? await tx.payment.findMany({
-            where: { paymentGroupId: lockedPayment.paymentGroupId, isVoid: false },
-          })
+          where: { paymentGroupId: lockedPayment.paymentGroupId, isVoid: false },
+        })
         : [lockedPayment]
       if (groupedPayments.length === 0) {
         throw new HttpError('Pembayaran sudah di-void sebelumnya', 400)
@@ -282,9 +282,9 @@ export async function PUT(
         updatedFolios.push(
           recalculated.status === 'CLOSED' && recalculated.balance > 0
             ? await tx.folio.update({
-                where: { id: folioId },
-                data: { status: 'OPEN' },
-              })
+              where: { id: folioId },
+              data: { status: 'OPEN' },
+            })
             : recalculated
         )
       }

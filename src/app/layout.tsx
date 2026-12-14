@@ -37,7 +37,10 @@ export default function RootLayout({
       lang="id"
       className={`h-full antialiased ${figtree.variable} ${inter.variable}`}
     >
-      <body className="min-h-full bg-[#FCFCFE] text-[#0B1220] font-sans">
+      <body
+        suppressHydrationWarning
+        className="min-h-full bg-[#FCFCFE] text-[#0B1220] font-sans"
+      >
         {children}
       </body>
     </html>

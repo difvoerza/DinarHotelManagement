@@ -10,6 +10,7 @@ import {
   isFinancialUnlocked,
 } from '@/lib/financial-unlock'
 import { hitungJumlahMalam } from '@/lib/format'
+import { calculateTaxAndService } from '@/lib/calculations'
 import { validateGuestAddress } from '@/lib/guest-validation'
 import { assignVisitBukuTamuNumberInTransaction } from '@/lib/sequence-number'
 import {
@@ -24,7 +25,8 @@ import {
 } from '@/lib/reservasi-folio'
 import { ensurePrismaReservationKunjungan } from '@/lib/visit-folio'
 import { isAllowedPaymentMethod } from '@/lib/cash-basis'
-import { isAfterNoonWib } from '@/lib/wib-time'
+import { isLateCheckOutWib } from '@/lib/wib-time'
+import { discountForStayNight } from '@/lib/reservation-pricing'
 import { hasTariffOverride } from '@/lib/reservation-input'
 
 export async function GET(
@@ -258,6 +260,50 @@ export async function PUT(
             data: { status: 'TERISI' },
           })
 
+          let checkInFolioId = existing.folio?.id
+          if (!checkInFolioId) {
+            const createdFolio = await tx.folio.create({
+              data: { reservationId: existing.id, status: 'OPEN' },
+            })
+            checkInFolioId = createdFolio.id
+          }
+
+          const existingRoomCharge = await tx.folioCharge.findFirst({
+            where: {
+              folioId: checkInFolioId,
+              kategori: 'KAMAR',
+              isVoid: false,
+            },
+            select: { id: true },
+          })
+          if (!existingRoomCharge) {
+            const perNightNet = Math.max(
+              0,
+              tarifPerMalam -
+                discountForStayNight(existing.diskonNominal ?? 0, existing.jumlahMalam, 0)
+            )
+            const firstNight = calculateTaxAndService({
+              baseAmount: perNightNet,
+              pajakDaerahPct: 0,
+              serviceChargePct: 0,
+              modeHarga: 'EXCLUSIVE',
+            })
+            await tx.folioCharge.create({
+              data: {
+                folioId: checkInFolioId,
+                tanggal: checkedInAt,
+                kategori: 'KAMAR',
+                deskripsi: `Biaya Kamar Malam 1 - Kamar ${room.nomor}`,
+                nominal: firstNight.subtotal,
+                pajak: 0,
+                serviceCharge: 0,
+                total: firstNight.total,
+                createdById: auth.user.id,
+              },
+            })
+            await recalculateFolio(tx, checkInFolioId)
+          }
+
           keterangan = `Check-in reservasi ${existing.kodeBooking} ke kamar ${room.nomor}`
           return tx.reservation.update({
             where: { id },
@@ -293,7 +339,16 @@ export async function PUT(
             reason: string
           } | null = null
 
-          if (isAfterNoonWib(checkoutAt)) {
+          const checkoutProperty = await tx.property.findFirst({
+            select: { jamCheckOut: true },
+          })
+          if (
+            isLateCheckOutWib(
+              checkoutAt,
+              existing.tanggalCheckOut,
+              checkoutProperty?.jamCheckOut ?? '12:00'
+            )
+          ) {
             if (lateCheckOutDecision !== 'CHARGE' && lateCheckOutDecision !== 'WAIVE') {
               throw new HttpError(
                 'Setelah pukul 12:00 WIB, pilih CHARGE atau WAIVE untuk biaya late check-out.',

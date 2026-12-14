@@ -34,7 +34,7 @@ import {
   formatGuestAddress,
   validateGuestAddress,
 } from '@/lib/guest-validation'
-import { isAfterNoonWib } from '@/lib/wib-time'
+import { isLateCheckOutWib } from '@/lib/wib-time'
 import { useFinancialKey } from '@/components/FinancialKeyContext'
 
 interface RoomType {
@@ -637,20 +637,20 @@ export default function ReservasiPage() {
         walkIn: isWalkIn,
         ...(selectedGuest
           ? {
-              guestId: selectedGuest.id,
-              guestAlamat: addressCheck.value,
-            }
+            guestId: selectedGuest.id,
+            guestAlamat: addressCheck.value,
+          }
           : {
-              guestData: {
-                nama: guestName.trim(),
-                alamat: addressCheck.value,
-                telepon: guestPhone.trim() || undefined,
-                kewarganegaraan: guestNationality.trim() || 'Indonesia',
-                jenisIdentitas: guestIdentityType || undefined,
-                nomorIdentitas: guestIdentityNumber.trim() || undefined,
-                tamuLangganan: saveGuestForNextTime,
-              },
-            }),
+            guestData: {
+              nama: guestName.trim(),
+              alamat: addressCheck.value,
+              telepon: guestPhone.trim() || undefined,
+              kewarganegaraan: guestNationality.trim() || 'Indonesia',
+              jenisIdentitas: guestIdentityType || undefined,
+              nomorIdentitas: guestIdentityNumber.trim() || undefined,
+              tamuLangganan: saveGuestForNextTime,
+            },
+          }),
         roomId: roomId || undefined,
         roomIds: selectedRoomIds,
         tanggalCheckIn,
@@ -743,7 +743,7 @@ export default function ReservasiPage() {
   }
 
   function requestCheckOut(target: Reservation) {
-    if (isAfterNoonWib(new Date())) {
+    if (isLateCheckOutWib(new Date(), target.tanggalCheckOut)) {
       setCheckOutTarget(target)
       setCheckOutPaymentMethod('TUNAI')
       setCheckOutDecision('CHARGE')
@@ -758,8 +758,7 @@ export default function ReservasiPage() {
         : ''
     if (
       window.confirm(
-        `Proses Check-out untuk ${target.guest?.nama} (Kamar ${
-          target.room?.nomor || '-'
+        `Proses Check-out untuk ${target.guest?.nama} (Kamar ${target.room?.nomor || '-'
         })?${balanceInfo}`
       )
     ) {
@@ -941,17 +940,15 @@ export default function ReservasiPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                    active
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${active
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[11px] ${
-                      active ? 'bg-indigo-500 text-white' : 'bg-white text-slate-600'
-                    }`}
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] ${active ? 'bg-indigo-500 text-white' : 'bg-white text-slate-600'
+                      }`}
                   >
                     {tabCounts[tab.key]}
                   </span>
@@ -1797,11 +1794,10 @@ export default function ReservasiPage() {
                       !pricePreview ||
                       pricePreview.requiresFinancialKey
                     }
-                    className={`px-5 py-2 text-sm font-medium text-white rounded-lg shadow-xs transition cursor-pointer ${
-                      isWalkIn
-                        ? 'bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400'
-                        : 'bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400'
-                    }`}
+                    className={`px-5 py-2 text-sm font-medium text-white rounded-lg shadow-xs transition cursor-pointer ${isWalkIn
+                      ? 'bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400'
+                      : 'bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400'
+                      }`}
                   >
                     {submitting
                       ? 'Menyimpan...'

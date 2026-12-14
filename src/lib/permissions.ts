@@ -93,6 +93,7 @@ export const API_ROUTE_ACCESS_MATRIX = {
   },
   '/api/kamar/[id]': {
     PUT: { permission: 'kamar.write', financialKey: 'optional', csrf: true },
+    DELETE: { permission: 'kamar.write', financialKey: 'required', csrf: true },
   },
   '/api/laporan': {
     GET: { permission: 'laporan.read', financialKey: 'optional', csrf: false },

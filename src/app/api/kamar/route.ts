@@ -5,6 +5,7 @@ import { createAuditLog } from '@/lib/audit'
 import { requireSameOrigin } from '@/lib/csrf'
 import { projectRoomResponse } from '@/lib/financial-fields'
 import {
+  FINANCIAL_LOCKED_MESSAGE,
   FINANCIAL_UNLOCK_COOKIE,
   isFinancialUnlocked,
 } from '@/lib/financial-unlock'
@@ -29,6 +30,9 @@ export async function GET(request: NextRequest) {
       auth.user,
       request.cookies.get(FINANCIAL_UNLOCK_COOKIE)?.value
     )
+    if (!unlocked) {
+      return NextResponse.json({ error: FINANCIAL_LOCKED_MESSAGE }, { status: 403 })
+    }
 
     const [roomTypes, rooms] = await Promise.all([
       prisma.roomType.findMany({
@@ -85,6 +89,9 @@ export async function POST(request: NextRequest) {
       auth.user,
       request.cookies.get(FINANCIAL_UNLOCK_COOKIE)?.value
     )
+    if (!unlocked) {
+      return NextResponse.json({ error: FINANCIAL_LOCKED_MESSAGE }, { status: 403 })
+    }
 
     const body = await request.json()
 

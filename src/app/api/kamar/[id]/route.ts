@@ -5,6 +5,7 @@ import { createAuditLog } from '@/lib/audit'
 import { requireSameOrigin } from '@/lib/csrf'
 import { projectRoomResponse } from '@/lib/financial-fields'
 import {
+  FINANCIAL_LOCKED_MESSAGE,
   FINANCIAL_UNLOCK_COOKIE,
   isFinancialUnlocked,
 } from '@/lib/financial-unlock'
@@ -40,6 +41,9 @@ export async function PUT(
     const body = await request.json()
 
     if (body.type === 'roomType') {
+      if (!unlocked) {
+        return NextResponse.json({ error: FINANCIAL_LOCKED_MESSAGE }, { status: 403 })
+      }
       const existing = await prisma.roomType.findUnique({ where: { id } })
       if (!existing) {
         return NextResponse.json(
@@ -130,6 +134,16 @@ export async function PUT(
       )
     }
 
+    const isMasterEdit =
+      body.nomor !== undefined ||
+      body.lantai !== undefined ||
+      body.roomTypeId !== undefined ||
+      body.aktif !== undefined ||
+      body.catatan !== undefined
+    if (isMasterEdit && !unlocked) {
+      return NextResponse.json({ error: FINANCIAL_LOCKED_MESSAGE }, { status: 403 })
+    }
+
     const existing = await prisma.room.findUnique({ where: { id } })
     if (!existing) {
       return NextResponse.json(
@@ -139,12 +153,33 @@ export async function PUT(
     }
 
     const updateData: {
+      nomor?: string
       status?: string
       lantai?: number | null
       roomTypeId?: string
       aktif?: boolean
       catatan?: string | null
     } = {}
+
+    if (body.nomor !== undefined) {
+      if (typeof body.nomor !== 'string' || !body.nomor.trim()) {
+        return NextResponse.json(
+          { error: 'Nomor kamar tidak boleh kosong.' },
+          { status: 400 }
+        )
+      }
+      const nextNomor = body.nomor.trim()
+      if (nextNomor !== existing.nomor) {
+        const duplicate = await prisma.room.findUnique({ where: { nomor: nextNomor } })
+        if (duplicate) {
+          return NextResponse.json(
+            { error: `Nomor kamar ${nextNomor} sudah digunakan.` },
+            { status: 409 }
+          )
+        }
+      }
+      updateData.nomor = nextNomor
+    }
 
     if (body.status !== undefined) {
       if (typeof body.status !== 'string' || !VALID_ROOM_STATUSES.includes(body.status)) {
@@ -221,6 +256,7 @@ export async function PUT(
       entitas: 'Room',
       entitasId: updated.id,
       dataBefore: {
+        nomor: existing.nomor,
         status: existing.status,
         lantai: existing.lantai,
         roomTypeId: existing.roomTypeId,
@@ -228,6 +264,7 @@ export async function PUT(
         catatan: existing.catatan,
       },
       dataAfter: {
+        nomor: updated.nomor,
         status: updated.status,
         lantai: updated.lantai,
         roomTypeId: updated.roomTypeId,
@@ -240,5 +277,96 @@ export async function PUT(
     return NextResponse.json(projectRoomResponse({ room: updated }, unlocked))
   } catch (err) {
     return handleApiError(err, 'PUT /api/kamar/[id]')
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const csrfError = requireSameOrigin(request)
+  if (csrfError) return csrfError
+
+  try {
+    const auth = await authorizeApi('kamar.write')
+    if (auth.error) return auth.error
+    const unlocked = await isFinancialUnlocked(
+      auth.user,
+      request.cookies.get(FINANCIAL_UNLOCK_COOKIE)?.value
+    )
+    if (!unlocked) {
+      return NextResponse.json({ error: FINANCIAL_LOCKED_MESSAGE }, { status: 403 })
+    }
+
+    const { id } = await params
+    const targetType = new URL(request.url).searchParams.get('type')
+
+    if (targetType === 'roomType') {
+      const existing = await prisma.roomType.findUnique({
+        where: { id },
+        include: {
+          _count: { select: { rooms: true, tariffs: true } },
+        },
+      })
+      if (!existing) {
+        return NextResponse.json({ error: 'Tipe kamar tidak ditemukan.' }, { status: 404 })
+      }
+      if (existing._count.rooms > 0 || existing._count.tariffs > 0) {
+        return NextResponse.json(
+          { error: 'Tipe kamar tidak dapat dihapus karena masih digunakan oleh kamar atau tarif.' },
+          { status: 409 }
+        )
+      }
+
+      await prisma.roomType.delete({ where: { id } })
+      await createAuditLog({
+        userId: auth.user.id,
+        aksi: 'DELETE',
+        entitas: 'RoomType',
+        entitasId: id,
+        dataBefore: { nama: existing.nama, kapasitas: existing.kapasitas },
+        keterangan: `Menghapus tipe kamar: ${existing.nama}`,
+      })
+      return NextResponse.json({ success: true })
+    }
+
+    const existing = await prisma.room.findUnique({
+      where: { id },
+      include: { _count: { select: { reservations: true } } },
+    })
+    if (!existing) {
+      return NextResponse.json({ error: 'Kamar tidak ditemukan.' }, { status: 404 })
+    }
+    if (existing.status === 'TERISI') {
+      return NextResponse.json(
+        { error: 'Kamar sedang terisi oleh tamu dan tidak dapat dihapus.' },
+        { status: 409 }
+      )
+    }
+    if (existing._count.reservations > 0) {
+      return NextResponse.json(
+        { error: 'Kamar memiliki riwayat reservasi. Nonaktifkan kamar lewat menu Edit.' },
+        { status: 409 }
+      )
+    }
+
+    await prisma.room.delete({ where: { id } })
+    await createAuditLog({
+      userId: auth.user.id,
+      aksi: 'DELETE',
+      entitas: 'Room',
+      entitasId: id,
+      dataBefore: {
+        nomor: existing.nomor,
+        lantai: existing.lantai,
+        roomTypeId: existing.roomTypeId,
+        status: existing.status,
+      },
+      keterangan: `Menghapus kamar nomor ${existing.nomor}`,
+    })
+
+    return NextResponse.json({ success: true })
+  } catch (err) {
+    return handleApiError(err, 'DELETE /api/kamar/[id]')
   }
 }

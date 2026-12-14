@@ -60,6 +60,42 @@ export function isAfterNoonWib(instant: Date): boolean {
 }
 
 /**
+ * Determines whether a check-out at `checkoutAt` is late relative to both the
+ * reserved check-out date (`scheduledCheckOut`) and the property's standard
+ * check-out wall-clock time in WIB (default '12:00').
+ * Checking out on an earlier calendar day (still inside the reserved stay) is never late,
+ * even if the clock is past 12:00 WIB.
+ */
+export function isLateCheckOutWib(
+  checkoutAt: Date,
+  scheduledCheckOut: Date | string,
+  standardCheckOutHhMm = '12:00'
+): boolean {
+  const scheduledDate =
+    typeof scheduledCheckOut === 'string' ? new Date(scheduledCheckOut) : scheduledCheckOut
+  if (Number.isNaN(scheduledDate.getTime())) {
+    return isAfterNoonWib(checkoutAt)
+  }
+
+  const actualWib = extractWibWallClock(checkoutAt)
+  const scheduledWib = extractWibWallClock(scheduledDate)
+
+  if (actualWib.dateStr < scheduledWib.dateStr) {
+    return false
+  }
+  if (actualWib.dateStr > scheduledWib.dateStr) {
+    return true
+  }
+
+  const standardMinutes = parseHhMmToMinutes(standardCheckOutHhMm)
+  return (
+    actualWib.minutesOfDay > standardMinutes ||
+    (actualWib.minutesOfDay === standardMinutes &&
+      (actualWib.second > 0 || checkoutAt.getUTCMilliseconds() > 0))
+  )
+}
+
+/**
  * Computes stay nights as calendar-day difference in WIB between check-in and check-out, minimum 1.
  */
 export function computeWibStayNights(checkInAt: Date, checkOutAt: Date): number {
